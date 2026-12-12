@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client-Side Image Compressor</title>
+  <style>
+    :root {
+      --bg: #070905;
+      --bg-olive-glow: radial-gradient(circle at top, rgba(107, 142, 35, 0.16), transparent 55%);
+      --card: #10150c;
+      --surface: #0b0e08;
+      --text: #f1f5ec;
+      --muted: #9aa68e;
+      --border: #28341e;
+      --olive: #6b8e23;
+      --olive-bright: #84a93c;
+      --olive-hover: #556b2f;
+      --olive-soft: rgba(107, 142, 35, 0.14);
+      --success: #86efac;
+      --error: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 16px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-olive-glow);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .header {
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      margin-bottom: 18px;
+    }
+
+    .drop-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+      padding: 28px 20px;
+      border: 2px dashed var(--olive);
+      border-radius: 14px;
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      text-align: center;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.is-dragover {
+      border-color: var(--olive-bright);
+      background: var(--olive-soft);
+    }
+
+    .drop-zone__title {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .drop-zone__subtitle {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .drop-zone__input {
+      display: none;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .field select,
+    .field input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .field select:focus,
+    .field input[type="number"]:focus {
+      outline: none;
+      border-color: var(--olive-bright);
+    }
+
+    .quality-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .quality-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--olive-bright);
+      cursor: pointer;
+    }
+
+    .quality-value {
+      min-width: 44px;
+      text-align: right;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--olive-bright);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--olive);
+      color: #f7fae8;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--olive-hover);
+      border-color: var(--olive-bright);
+    }
+
+    .btn-secondary {
+      background: #182012;
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #222d19;
+      border-color: var(--olive);
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .status.is-error {
+      color: var(--error);
+      font-weight: 500;
+    }
+
+    .status.is-success {
+      color: var(--success);
+      font-weight: 500;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin-top: 14px;
+    }
+
+    .preview-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface);
+    }
+
+    .preview-box h3 {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+      color: var(--olive-bright);
+    }
+
+    .meta {
+      margin: 0 0 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .preview-box img {
+      display: block;
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #12180e;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <h1>Client-Side Image Compressor</h1>
+      <p>Resize and compress images directly in your browser—nothing is uploaded to a server.</p>
+    </header>
+
+    <section class="card">
+      <div
+        id="dropZone"
+        class="drop-zone"
+        role="button"
+        tabindex="0"
+        aria-label="Click to upload or drag and drop an image"
+      >
+        <p class="drop-zone__title">Click to upload or drag and drop an image here</p>
+        <p class="drop-zone__subtitle">Supports PNG, JPG, and WebP • Processed locally</p>
+        <input
+          id="fileInput"
+          class="drop-zone__input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+        />
+      </div>
+      <p id="statusText" class="status">No image selected yet.</p>
+    </section>
+
+    <section class="card">
+      <div class="controls-grid">
+        <div class="field">
+          <label for="outputFormat">Output Format</label>
+          <select id="outputFormat">
+            <option value="image/jpeg" selected>JPEG (Best Compatibility)</option>
+            <option value="image/webp">WebP (Smallest Size)</option>
+            <option value="image/png">PNG (Lossless)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="qualityRange">Quality</label>
+          <div class="quality-row">
+            <input id="qualityRange" type="range" min="10" max="100" step="1" value="65" />
+            <span id="qualityValue" class="quality-value">65%</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="maxWidthInput">Max Width (px)</label>
+          <input id="maxWidthInput" type="number" min="50" max="10000" step="10" value="1200" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="compressBtn" class="btn-primary" type="button" disabled>Compress Image</button>
+        <button id="downloadBtn" class="btn-secondary" type="button" disabled>Download Compressed</button>
+      </div>
+    </section>
+
+    <section id="resultSection" class="card hidden">
+      <h2 style="margin: 0 0 4px; font-size: 1.15rem;">Preview &amp; Comparison</h2>
+      <p id="savingsText" class="meta"></p>
+
+      <div class="result-grid">
+        <div class="preview-box">
+          <h3>Original</h3>
+          <p id="originalMeta" class="meta"></p>
+          <img id="originalPreview" alt="Original image preview" />
+        </div>
+
+        <div class="preview-box">
+          <h3>Compressed</h3>
+          <p id="compressedMeta" class="meta"></p>
+          <img id="compressedPreview" alt="Compressed image preview" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const dropZone = document.getElementById("dropZone");
+    const fileInput = document.getElementById("fileInput");
+    const statusText = document.getElementById("statusText");
+    const outputFormat = document.getElementById("outputFormat");
+    const qualityRange = document.getElementById("qualityRange");
+    const qualityValue = document.getElementById("qualityValue");
+    const maxWidthInput = document.getElementById("maxWidthInput");
+    const compressBtn = document.getElementById("compressBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const resultSection = document.getElementById("resultSection");
+    const savingsText = document.getElementById("savingsText");
+    const originalMeta = document.getElementById("originalMeta");
+    const compressedMeta = document.getElementById("compressedMeta");
+    const originalPreview = document.getElementById("originalPreview");
+    const compressedPreview = document.getElementById("compressedPreview");
+
+    const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+    let currentFile = null;
+    let originalUrl = null;
+    let compressedBlob = null;
+    let compressedUrl = null;
+
+    function formatKB(bytes) {
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+
+    function setStatus(message, type = "") {
+      statusText.textContent = message;
+      statusText.className = "status" + (type ? ` is-${type}` : "");
+    }
+
+    function getExtensionForMime(mime) {
+      if (mime === "image/webp") return "webp";
+      if (mime === "image/png") return "png";
+      return "jpg";
+    }
+
+    qualityRange.addEventListener("input", () => {
+      qualityValue.textContent = `${qualityRange.value}%`;
+      if (outputFormat.value === "image/png") {
+        setStatus("Note: PNG is lossless, so the Quality slider mainly affects JPEG and WebP.");
+      }
+    });
+
+    outputFormat.addEventListener("change", () => {
+      if (outputFormat.value === "image/png") {
+        setStatus("PNG selected (lossless output). JPEG and WebP generally give smaller file sizes.");
+      } else if (currentFile) {
+        setStatus(`Ready to compress "${currentFile.name}".`);
+      }
+    });
+
+    dropZone.addEventListener("click", () => fileInput.click());
+    dropZone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    fileInput.addEventListener("change", (event) => {
+      const [file] = event.target.files || [];
+      if (file) handleImageFile(file);
+      fileInput.value = "";
+    });
+
+    ["dragenter", "dragover", "dragleave", "drop"].forEach((eventName) => {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    });
+
+    window.addEventListener("dragover", (event) => event.preventDefault());
+    window.addEventListener("drop", (event) => event.preventDefault());
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropZone.addEventListener(eventName, () => dropZone.classList.add("is-dragover"));
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropZone.addEventListener(eventName, () => dropZone.classList.remove("is-dragover"));
+    });
+
+    dropZone.addEventListener("drop", (event) => {
+      const [file] = event.dataTransfer?.files || [];
+      if (file) handleImageFile(file);
+    });
+
+    function handleImageFile(file) {
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        setStatus("Unsupported format. Please choose a PNG, JPG, or WebP image.", "error");
+        return;
+      }
+
+      if (originalUrl) URL.revokeObjectURL(originalUrl);
+      if (compressedUrl) {
+        URL.revokeObjectURL(compressedUrl);
+        compressedUrl = null;
+      }
+
+      currentFile = file;
+      compressedBlob = null;
+      downloadBtn.disabled = true;
+
+      originalUrl = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onload = () => {
+        originalPreview.src = originalUrl;
+        originalMeta.textContent = `${img.naturalWidth} × ${img.naturalHeight} px • ${formatKB(file.size)}`;
+        compressedPreview.removeAttribute("src");
+        compressedMeta.textContent = "Not compressed yet.";
+        savingsText.textContent = "";
+        resultSection.classList.remove("hidden");
+        compressBtn.disabled = false;
+        setStatus(`Loaded "${file.name}" (${formatKB(file.size)}). Click "Compress Image" to process.`, "success");
+      };
+
+      img.onerror = () => {
+        setStatus("Could not read this image file. Try another PNG, JPG, or WebP file.", "error");
+      };
+
+      img.src = originalUrl;
+    }
+
+    function compressCurrentImage() {
+      if (!currentFile || !originalUrl) return;
+
+      const maxWidth = Math.max(50, parseInt(maxWidthInput.value, 10) || 1200);
+      maxWidthInput.value = maxWidth;
+
+      const mimeType = outputFormat.value;
+      const quality = Math.min(1, Math.max(0.1, parseInt(qualityRange.value, 10) / 100));
+
+      const sourceImg = new Image();
+      sourceImg.onload = () => {
+        let targetWidth = sourceImg.naturalWidth;
+        let targetHeight = sourceImg.naturalHeight;
+
+        if (targetWidth > maxWidth) {
+          const ratio = maxWidth / targetWidth;
+          targetWidth = Math.round(targetWidth * ratio);
+          targetHeight = Math.round(targetHeight * ratio);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+
+        const ctx = canvas.getContext("2d");
+        if (mimeType === "image/jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, targetWidth, targetHeight);
+        }
+
+        ctx.drawImage(sourceImg, 0, 0, targetWidth, targetHeight);
+
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              setStatus("Compression failed in browser canvas.", "error");
+              return;
+            }
+
+            if (compressedUrl) URL.revokeObjectURL(compressedUrl);
+            compressedBlob = blob;
+            compressedUrl = URL.createObjectURL(blob);
+
+            compressedPreview.src = compressedUrl;
+            compressedMeta.textContent = `${targetWidth} × ${targetHeight} px • ${formatKB(blob.size)}`;
+
+            const diffBytes = currentFile.size - blob.size;
+            const pct = ((diffBytes / currentFile.size) * 100).toFixed(1);
+            if (diffBytes >= 0) {
+              savingsText.textContent = `Saved ${formatKB(diffBytes)} (${pct}% smaller) as ${getExtensionForMime(mimeType).toUpperCase()}.`;
+            } else {
+              savingsText.textContent = `Output is ${formatKB(Math.abs(diffBytes))} (${Math.abs(pct)}%) larger than original with current settings.`;
+            }
+
+            downloadBtn.disabled = false;
+            setStatus("Compression complete! Preview updated below.", "success");
+          },
+          mimeType,
+          quality
+        );
+      };
+
+      sourceImg.src = originalUrl;
+    }
+
+    compressBtn.addEventListener("click", compressCurrentImage);
+
+    downloadBtn.addEventListener("click", () => {
+      if (!compressedBlob || !currentFile) return;
+
+      const baseName = currentFile.name.replace(/\.[^/.]+$/, "");
+      const ext = getExtensionForMime(outputFormat.value);
+      const link = document.createElement("a");
+      link.href = compressedUrl;
+      link.download = `${baseName}-compressed.${ext}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+  </script>
+</body>
+</html>
